@@ -1,0 +1,13 @@
+# Models
+*.safetensors
+*.pt
+*.pth
+
+# Raw datasets
+data/raw/
+
+# Large processed data
+*.csv
+
+# Optional
+outputs/
