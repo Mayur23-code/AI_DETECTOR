@@ -1,13 +1,35 @@
-# Models
+# ── Virtual environment ──
+venv/
+.venv/
+
+# ── Python cache ──
+__pycache__/
+*.pyc
+*.pyo
+
+# ── Model checkpoints (large) ──
 *.safetensors
 *.pt
 *.pth
+*.bin
+outputs/best_model/
+outputs/retrained_model/
+outputs/wgan_gp/
 
-# Raw datasets
+# ── Raw datasets (large) ──
 data/raw/
 
-# Large processed data
-*.csv
+# ── Processed data (large CSVs) ──
+data/processed/*.csv
 
-# Optional
-outputs/
+# ── Generated outputs ──
+outputs/*.png
+outputs/*.csv
+outputs/*.json
+
+# ── Logs ──
+logs/
+
+# ── OS files ──
+.DS_Store
+Thumbs.db

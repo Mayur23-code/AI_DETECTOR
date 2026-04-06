@@ -1,7 +1,7 @@
 {
-  "train_size": 35000,
-  "val_size": 7500,
-  "test_size": 7500,
-  "train_benign": 29091,
-  "train_malicious": 5909
+  "train_size": 1400,
+  "val_size": 300,
+  "test_size": 300,
+  "train_benign": 980,
+  "train_malicious": 420
 }

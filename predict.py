@@ -9,6 +9,9 @@ import torch
 from transformers import BertTokenizer, BertForSequenceClassification
 from model import NetworkTrafficDataset, MAX_LENGTH
 from torch.utils.data import DataLoader
+from logger_config import get_logger
+
+logger = get_logger(__name__)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CONFIGURATION
@@ -32,7 +35,7 @@ LABEL_MAP = {0: "BENIGN", 1: "MALICIOUS"}
 # LOAD MODEL
 # ─────────────────────────────────────────────────────────────────────────────
 def load_model_and_tokenizer():
-    print(f"[INFO] Loading model from '{MODEL_PATH}' …")
+    logger.info(f"Loading model from '{MODEL_PATH}' …")
     tokenizer = BertTokenizer.from_pretrained(MODEL_PATH)
     model     = BertForSequenceClassification.from_pretrained(MODEL_PATH)
     model.to(DEVICE)
@@ -102,10 +105,10 @@ if __name__ == "__main__":
     print(results[display_cols].to_string(index=True))
 
     correct_count = results["correct"].sum()
-    print(f"\nAccuracy on this sample: {correct_count}/{len(results)} = "
+    logger.info(f"Accuracy on this sample: {correct_count}/{len(results)} = "
           f"{correct_count / len(results) * 100:.1f}%")
 
     # 5. Optionally save to CSV
     out_path = "outputs/sample_predictions.csv"
     results[display_cols].to_csv(out_path, index=False)
-    print(f"\n[INFO] Predictions saved → {out_path}")
+    logger.info(f"Predictions saved → {out_path}")

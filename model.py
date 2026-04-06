@@ -6,6 +6,9 @@
 import torch
 from torch.utils.data import Dataset
 from transformers import BertForSequenceClassification, BertTokenizer
+from logger_config import get_logger
+
+logger = get_logger(__name__)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CONFIGURATION
@@ -70,7 +73,7 @@ class NetworkTrafficDataset(Dataset):
 # ─────────────────────────────────────────────────────────────────────────────
 def get_tokenizer() -> BertTokenizer:
     """Download (or load from cache) the BERT tokenizer."""
-    print(f"[INFO] Loading tokenizer: {MODEL_NAME}")
+    logger.info(f"Loading tokenizer: {MODEL_NAME}")
     return BertTokenizer.from_pretrained(MODEL_NAME)
 
 
@@ -80,7 +83,7 @@ def get_model() -> BertForSequenceClassification:
     BertForSequenceClassification automatically adds:
         BERT encoder → Dropout → Linear(hidden=768, num_labels=2)
     """
-    print(f"[INFO] Loading model: {MODEL_NAME} with {NUM_LABELS} output labels")
+    logger.info(f"Loading model: {MODEL_NAME} with {NUM_LABELS} output labels")
     model = BertForSequenceClassification.from_pretrained(
         MODEL_NAME,
         num_labels=NUM_LABELS,
@@ -90,6 +93,6 @@ def get_model() -> BertForSequenceClassification:
     )
     total_params     = sum(p.numel() for p in model.parameters())
     trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    print(f"[INFO] Total parameters    : {total_params:,}")
-    print(f"[INFO] Trainable parameters: {trainable_params:,}")
+    logger.info(f"Total parameters    : {total_params:,}")
+    logger.info(f"Trainable parameters: {trainable_params:,}")
     return model

@@ -21,6 +21,9 @@ import matplotlib
 matplotlib.use("Agg")          # headless backend — no display needed
 import matplotlib.pyplot as plt
 import seaborn as sns
+from logger_config import get_logger
+
+logger = get_logger(__name__)
 
 from model import NetworkTrafficDataset, get_tokenizer, get_model
 
@@ -47,6 +50,7 @@ else:
     DEVICE = torch.device("cpu")
 
 print(f"[INFO] Using device: {DEVICE}")
+logger.info(f"Using device: {DEVICE}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -63,11 +67,11 @@ def set_seed(seed: int):
 # 1. LOAD SPLITS
 # ─────────────────────────────────────────────────────────────────────────────
 def load_splits():
-    print("[INFO] Loading preprocessed splits …")
+    logger.info("Loading preprocessed splits …")
     train_df = pd.read_csv(os.path.join(PROCESSED_PATH, "train.csv"))
     val_df   = pd.read_csv(os.path.join(PROCESSED_PATH, "val.csv"))
     test_df  = pd.read_csv(os.path.join(PROCESSED_PATH, "test.csv"))
-    print(f"  Train: {len(train_df):,}  Val: {len(val_df):,}  Test: {len(test_df):,}")
+    logger.info(f"  Train: {len(train_df):,}  Val: {len(val_df):,}  Test: {len(test_df):,}")
     return train_df, val_df, test_df
 
 
@@ -196,7 +200,7 @@ def plot_training_curves(history: dict):
     save_path = os.path.join(OUTPUT_DIR, "training_curves.png")
     plt.savefig(save_path)
     plt.close()
-    print(f"[INFO] Training curves saved → {save_path}")
+    logger.info(f"Training curves saved → {save_path}")
 
 
 def plot_confusion_matrix(y_true, y_pred, title: str = "Confusion Matrix"):
@@ -218,7 +222,7 @@ def plot_confusion_matrix(y_true, y_pred, title: str = "Confusion Matrix"):
     save_path = os.path.join(OUTPUT_DIR, "confusion_matrix.png")
     plt.savefig(save_path)
     plt.close()
-    print(f"[INFO] Confusion matrix saved → {save_path}")
+    logger.info(f"Confusion matrix saved → {save_path}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -252,16 +256,16 @@ def main():
         num_warmup_steps=warmup_steps,
         num_training_steps=total_steps,
     )
-    print(f"[INFO] Total training steps: {total_steps}  (warmup: {warmup_steps})")
+    logger.info(f"Total training steps: {total_steps}  (warmup: {warmup_steps})")
 
     # ── Training ───────────────────────────────────────────────────────────
     history = {"train_loss": [], "train_acc": [], "val_loss": [], "val_acc": []}
     best_val_f1   = 0.0
     best_model_path = os.path.join(OUTPUT_DIR, "best_model")
 
-    print(f"\n{'='*60}")
-    print(f"  Starting training for {EPOCHS} epoch(s) …")
-    print(f"{'='*60}\n")
+    logger.info(f"{'='*60}")
+    logger.info(f"  Starting training for {EPOCHS} epoch(s) …")
+    logger.info(f"{'='*60}")
 
     for epoch in range(1, EPOCHS + 1):
         t0 = time.time()
@@ -282,7 +286,7 @@ def main():
         history["val_loss"].append(val_loss)
         history["val_acc"].append(val_acc)
 
-        print(
+        logger.info(
             f"Epoch {epoch}/{EPOCHS} | "
             f"Train Loss: {train_loss:.4f}  Acc: {train_acc:.4f} | "
             f"Val Loss: {val_loss:.4f}  Acc: {val_acc:.4f}  "
@@ -295,15 +299,15 @@ def main():
             best_val_f1 = val_f1
             model.save_pretrained(best_model_path)
             tokenizer.save_pretrained(best_model_path)
-            print(f"  ✅ New best model saved (val F1 = {best_val_f1:.4f})")
+            logger.info(f"  ✅ New best model saved (val F1 = {best_val_f1:.4f})")
 
     # ── Plot training curves ───────────────────────────────────────────────
     plot_training_curves(history)
 
     # ── Final evaluation on TEST set ──────────────────────────────────────
-    print(f"\n{'='*60}")
-    print("  Evaluating best model on TEST set …")
-    print(f"{'='*60}\n")
+    logger.info(f"{'='*60}")
+    logger.info("  Evaluating best model on TEST set …")
+    logger.info(f"{'='*60}")
 
     # Reload the best checkpoint
     from transformers import BertForSequenceClassification, BertTokenizer
@@ -319,14 +323,14 @@ def main():
         best_model, test_loader, desc="Test"
     )
 
-    print("\n── Test Set Results ─────────────────────────────────")
-    print(f"  Loss      : {test_loss:.4f}")
-    print(f"  Accuracy  : {test_acc:.4f}")
-    print(f"  Precision : {test_prec:.4f}")
-    print(f"  Recall    : {test_rec:.4f}")
-    print(f"  F1-Score  : {test_f1:.4f}")
-    print("\n── Classification Report ────────────────────────────")
-    print(classification_report(y_true, y_pred, target_names=["Benign", "Malicious"]))
+    logger.info("── Test Set Results ─────────────────────────────────")
+    logger.info(f"  Loss      : {test_loss:.4f}")
+    logger.info(f"  Accuracy  : {test_acc:.4f}")
+    logger.info(f"  Precision : {test_prec:.4f}")
+    logger.info(f"  Recall    : {test_rec:.4f}")
+    logger.info(f"  F1-Score  : {test_f1:.4f}")
+    logger.info("── Classification Report ────────────────────────────")
+    logger.info(classification_report(y_true, y_pred, target_names=["Benign", "Malicious"]))
 
     plot_confusion_matrix(y_true, y_pred)
 
@@ -341,8 +345,8 @@ def main():
     metrics_path = os.path.join(OUTPUT_DIR, "test_metrics.json")
     with open(metrics_path, "w") as f:
         json.dump(metrics, f, indent=2)
-    print(f"\n[INFO] Test metrics saved → {metrics_path}")
-    print("\n✅  Training complete!")
+    logger.info(f"Test metrics saved → {metrics_path}")
+    logger.info("✅  Training complete!")
 
 
 if __name__ == "__main__":

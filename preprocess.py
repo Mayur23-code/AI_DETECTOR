@@ -9,6 +9,9 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
 import os
 import json
+from logger_config import get_logger
+
+logger = get_logger(__name__)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CONFIGURATION — edit these paths before running
@@ -92,7 +95,7 @@ LABEL_COLUMN = " Label"   # column name in CICIDS2017 CSVs
 def load_data() -> pd.DataFrame:
     """Load one or more CSV files and return a single DataFrame."""
     if SINGLE_FILE:
-        print(f"[INFO] Loading single file: {SINGLE_FILE_PATH}")
+        logger.info(f"Loading single file: {SINGLE_FILE_PATH}")
         df = pd.read_csv(SINGLE_FILE_PATH, low_memory=False)
     else:
         csv_files = [
@@ -105,14 +108,14 @@ def load_data() -> pd.DataFrame:
                 f"No CSV files found in '{RAW_DATA_PATH}'. "
                 "Please place your CICIDS2017 CSVs there."
             )
-        print(f"[INFO] Found {len(csv_files)} CSV file(s). Loading …")
+        logger.info(f"Found {len(csv_files)} CSV file(s). Loading …")
         frames = []
         for path in csv_files:
-            print(f"       → {path}")
+            logger.debug(f"  → {path}")
             frames.append(pd.read_csv(path, low_memory=False))
         df = pd.concat(frames, ignore_index=True)
 
-    print(f"[INFO] Loaded {len(df):,} rows × {len(df.columns)} columns")
+    logger.info(f"Loaded {len(df):,} rows × {len(df.columns)} columns")
     return df
 
 
@@ -122,7 +125,7 @@ def load_data() -> pd.DataFrame:
 def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     """Handle nulls, infinities, and duplicate rows."""
 
-    print("\n[STEP 2] Cleaning data …")
+    logger.info("[STEP 2] Cleaning data …")
 
     # 2a. Strip whitespace from column names (CICIDS2017 has leading spaces)
     df.columns = df.columns.str.strip()
@@ -131,21 +134,21 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
     LABEL_COLUMN = LABEL_COLUMN.strip()
     FEATURE_COLUMNS = [c.strip() for c in FEATURE_COLUMNS]
 
-    print(f"  Columns after strip: {list(df.columns[:5])} …")
+    logger.debug(f"Columns after strip: {list(df.columns[:5])} …")
 
     # 2b. Drop duplicate rows
     before = len(df)
     df = df.drop_duplicates()
-    print(f"  Dropped {before - len(df):,} duplicate rows")
+    logger.info(f"Dropped {before - len(df):,} duplicate rows")
 
     # 2c. Replace ±Inf with NaN then fill NaN with column median
     numeric_cols = df.select_dtypes(include=[np.number]).columns
     df[numeric_cols] = df[numeric_cols].replace([np.inf, -np.inf], np.nan)
     null_counts = df[numeric_cols].isnull().sum().sum()
-    print(f"  Null / Inf values found: {null_counts:,}  → filling with median")
+    logger.info(f"Null / Inf values found: {null_counts:,}  → filling with median")
     df[numeric_cols] = df[numeric_cols].fillna(df[numeric_cols].median())
 
-    print(f"  Remaining rows after cleaning: {len(df):,}")
+    logger.info(f"Remaining rows after cleaning: {len(df):,}")
     return df
 
 
@@ -155,16 +158,16 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
 def encode_labels(df: pd.DataFrame) -> pd.DataFrame:
     """Map every label to 0 (benign) or 1 (malicious)."""
 
-    print("\n[STEP 3] Encoding labels …")
-    print(f"  Unique raw labels: {df[LABEL_COLUMN].unique()}")
+    logger.info("[STEP 3] Encoding labels …")
+    logger.debug(f"Unique raw labels: {df[LABEL_COLUMN].unique()}")
 
     # CICIDS2017 uses 'BENIGN' for normal traffic; everything else is an attack
     df["label"] = (df[LABEL_COLUMN].str.strip().str.upper() != "BENIGN").astype(int)
 
     benign_count    = (df["label"] == 0).sum()
     malicious_count = (df["label"] == 1).sum()
-    print(f"  Benign samples   : {benign_count:,}")
-    print(f"  Malicious samples: {malicious_count:,}")
+    logger.info(f"Benign samples   : {benign_count:,}")
+    logger.info(f"Malicious samples: {malicious_count:,}")
     return df
 
 
@@ -195,19 +198,19 @@ def features_to_text(row: pd.Series, feature_cols: list) -> str:
 def build_text_column(df: pd.DataFrame) -> pd.DataFrame:
     """Apply features_to_text to every row → new column 'text'."""
 
-    print("\n[STEP 4] Building text sequences for BERT …")
+    logger.info("[STEP 4] Building text sequences for BERT …")
 
     # Keep only columns that actually exist in the DataFrame
     available = [c for c in FEATURE_COLUMNS if c in df.columns]
     missing   = [c for c in FEATURE_COLUMNS if c not in df.columns]
     if missing:
-        print(f"  [WARN] {len(missing)} feature column(s) not found — skipping them.")
-        print(f"         First few missing: {missing[:5]}")
+        logger.warning(f"{len(missing)} feature column(s) not found — skipping them.")
+        logger.warning(f"First few missing: {missing[:5]}")
 
     df["text"] = df[available].apply(
         lambda row: features_to_text(row, available), axis=1
     )
-    print(f"  Sample text (first row):\n  {df['text'].iloc[0][:200]} …")
+    logger.debug(f"Sample text (first row): {df['text'].iloc[0][:200]} …")
     return df
 
 
@@ -216,13 +219,13 @@ def build_text_column(df: pd.DataFrame) -> pd.DataFrame:
 # ─────────────────────────────────────────────────────────────────────────────
 def maybe_sample(df: pd.DataFrame) -> pd.DataFrame:
     if SAMPLE_SIZE is not None and len(df) > SAMPLE_SIZE:
-        print(f"\n[STEP 5] Sampling {SAMPLE_SIZE:,} rows (stratified) …")
+        logger.info(f"[STEP 5] Sampling {SAMPLE_SIZE:,} rows (stratified) …")
         df, _ = train_test_split(
             df, train_size=SAMPLE_SIZE, stratify=df["label"], random_state=42
         )
         df = df.reset_index(drop=True)
     else:
-        print(f"\n[STEP 5] Using full dataset ({len(df):,} rows)")
+        logger.info(f"[STEP 5] Using full dataset ({len(df):,} rows)")
     return df
 
 
@@ -232,7 +235,7 @@ def maybe_sample(df: pd.DataFrame) -> pd.DataFrame:
 def split_data(df: pd.DataFrame):
     """Stratified 70 / 15 / 15 split."""
 
-    print("\n[STEP 6] Splitting into train / val / test …")
+    logger.info("[STEP 6] Splitting into train / val / test …")
 
     train_df, temp_df = train_test_split(
         df[["text", "label"]],
@@ -247,9 +250,9 @@ def split_data(df: pd.DataFrame):
         random_state=42,
     )
 
-    print(f"  Train : {len(train_df):,} rows")
-    print(f"  Val   : {len(val_df):,}   rows")
-    print(f"  Test  : {len(test_df):,}   rows")
+    logger.info(f"Train : {len(train_df):,} rows")
+    logger.info(f"Val   : {len(val_df):,}   rows")
+    logger.info(f"Test  : {len(test_df):,}   rows")
     return train_df.reset_index(drop=True), val_df.reset_index(drop=True), test_df.reset_index(drop=True)
 
 
@@ -260,7 +263,7 @@ def save_splits(train_df, val_df, test_df):
     train_df.to_csv(os.path.join(PROCESSED_PATH, "train.csv"), index=False)
     val_df.to_csv(  os.path.join(PROCESSED_PATH, "val.csv"),   index=False)
     test_df.to_csv( os.path.join(PROCESSED_PATH, "test.csv"),  index=False)
-    print(f"\n[INFO] Splits saved to '{PROCESSED_PATH}'")
+    logger.info(f"Splits saved to '{PROCESSED_PATH}'")
 
     # Save a small stats file for reference
     stats = {
@@ -272,16 +275,16 @@ def save_splits(train_df, val_df, test_df):
     }
     with open(os.path.join(PROCESSED_PATH, "stats.json"), "w") as f:
         json.dump(stats, f, indent=2)
-    print("[INFO] Dataset stats saved to 'data/processed/stats.json'")
+    logger.info("Dataset stats saved to 'data/processed/stats.json'")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # MAIN
 # ─────────────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
-    print("=" * 60)
-    print("  CICIDS2017 → BERT Preprocessing Pipeline")
-    print("=" * 60)
+    logger.info("=" * 60)
+    logger.info("  CICIDS2017 → BERT Preprocessing Pipeline")
+    logger.info("=" * 60)
 
     df = load_data()
     df = clean_data(df)
@@ -291,4 +294,4 @@ if __name__ == "__main__":
     train_df, val_df, test_df = split_data(df)
     save_splits(train_df, val_df, test_df)
 
-    print("\n✅  Preprocessing complete! Next → run  train.py")
+    logger.info("✅  Preprocessing complete! Next → run  train.py")
