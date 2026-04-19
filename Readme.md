@@ -93,8 +93,8 @@ python retrain_adversarial.py     # Phase 6+7
 | Parameter | File | Default | Tip |
 |-----------|------|---------|-----|
 | SAMPLE_SIZE | preprocess.py | 50,000 | Set `None` for full dataset |
-| EPOCHS | train.py | 20 | Reduce if no GPU |
-| BATCH_SIZE | train.py | 16 | Reduce to 8 if OOM |
+| EPOCHS | train.py | 3 | Increase/Reduce according to GPU |
+| BATCH_SIZE | train.py | 16 | Increase/Reduce to 4-64 accordingly (Make sure it does not it OOM) |
 | MAX_LENGTH | model.py | 128 | Lower = faster, less context |
 | GAN_EPOCHS | wgan_gp.py | 200 | More = better generation quality |
 | N_CRITIC | wgan_gp.py | 5 | Critic updates per generator step |
