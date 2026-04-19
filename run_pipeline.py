@@ -15,8 +15,11 @@
 #   Phase 8: Final Summary              (this file)
 #
 # Usage:
-#   python run_pipeline.py                  # run all phases
-#   python run_pipeline.py --skip-to 3      # skip to Phase 3 (assumes 1-2 done)
+#   python run_pipeline.py                          # run all phases (full dataset)
+#   python run_pipeline.py --mode headers           # train on main headers only
+#   python run_pipeline.py --mode full              # train on whole dataset (explicit)
+#   python run_pipeline.py --skip-to 3             # skip to Phase 3 (assumes 1-2 done)
+#   python run_pipeline.py --skip-to 2 --mode headers  # resume from Phase 2, headers mode
 # =============================================================================
 
 import os
@@ -49,7 +52,7 @@ def phase_1():
     train_df, val_df, test_df = split_data(df)
     save_splits(train_df, val_df, test_df)
 
-    logger.info("✅  Phase 1 complete — preprocessed data saved to data/processed/\n")
+    logger.info("  Phase 1 complete — preprocessed data saved to data/processed/\n")
 
 
 def phase_2():
@@ -59,9 +62,9 @@ def phase_2():
     logger.info("=" * 70)
 
     from train import main as train_main
-    train_main()
+    train_main()   # will prompt the user to choose headers or full
 
-    logger.info("✅  Phase 2 complete — BERT model saved to outputs/best_model/\n")
+    logger.info("  Phase 2 complete — BERT model saved to outputs/best_model/\n")
 
 
 def phase_3():
@@ -74,7 +77,7 @@ def phase_3():
     features_norm, mal_df, norm_params = prepare_malicious_features()
     generator, history = train_wgan_gp(features_norm)
 
-    logger.info("✅  Phase 3 complete — WGAN-GP saved to outputs/wgan_gp/\n")
+    logger.info("  Phase 3 complete — WGAN-GP saved to outputs/wgan_gp/\n")
 
 
 def phase_4():
@@ -86,7 +89,7 @@ def phase_4():
     from generate_adversarial import main as gen_main
     gen_main()
 
-    logger.info("✅  Phase 4 complete — 1000 adversarial samples generated\n")
+    logger.info("  Phase 4 complete — 1000 adversarial samples generated\n")
 
 
 def phase_5():
@@ -98,7 +101,7 @@ def phase_5():
     from evaluate_asr import main as asr_main
     asr_main()
 
-    logger.info("✅  Phase 5 complete — ASR (before) measured\n")
+    logger.info("  Phase 5 complete — ASR (before) measured\n")
 
 
 def phase_6():
@@ -110,7 +113,7 @@ def phase_6():
     from retrain_adversarial import retrain_bert
     retrain_bert()
 
-    logger.info("✅  Phase 6 complete — BERT retrained with adversarial data\n")
+    logger.info("  Phase 6 complete — BERT retrained with adversarial data\n")
 
 
 def phase_7():
@@ -122,7 +125,7 @@ def phase_7():
     from retrain_adversarial import compare_asr
     comparison = compare_asr()
 
-    logger.info("✅  Phase 7 complete — ASR comparison generated\n")
+    logger.info("  Phase 7 complete — ASR comparison generated\n")
     return comparison
 
 
@@ -175,14 +178,14 @@ def phase_8(comparison: dict = None):
     logger.info("╚══════════════════════════════════════════════════════════════════════╝")
 
     # List all output artifacts
-    logger.info("\n  📂 Output Artifacts:")
+    logger.info("\n   Output Artifacts:")
     for root, dirs, files in os.walk(output_dir):
         for f in sorted(files):
             fpath = os.path.join(root, f)
             size = os.path.getsize(fpath)
             logger.info(f"    {fpath} ({size:,} bytes)")
 
-    logger.info("\n✅  All 8 phases complete! Pipeline finished successfully.")
+    logger.info("\n  All 8 phases complete! Pipeline finished successfully.")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -190,7 +193,8 @@ def phase_8(comparison: dict = None):
 # ─────────────────────────────────────────────────────────────────────────────
 def main():
     parser = argparse.ArgumentParser(
-        description="BERT IDS + WGAN-GP Adversarial Training Pipeline"
+        description="BERT IDS + WGAN-GP Adversarial Training Pipeline",
+        formatter_class=argparse.RawTextHelpFormatter,
     )
     parser.add_argument(
         "--skip-to", type=int, default=1, choices=range(1, 9),
@@ -202,22 +206,11 @@ def main():
 
     logger.info("=" * 70)
     logger.info("  BERT IDS + WGAN-GP Adversarial Training Pipeline")
-    logger.info(f"  Started at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    logger.info(f"  Starting from Phase: {start_phase}")
+    logger.info(f"  Started at    : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    logger.info(f"  Starting from : Phase {start_phase}")
     logger.info("=" * 70)
 
     pipeline_start = time.time()
-
-    phases = {
-        1: phase_1,
-        2: phase_2,
-        3: phase_3,
-        4: phase_4,
-        5: phase_5,
-        6: phase_6,
-        7: phase_7,
-        8: phase_8,
-    }
 
     comparison = None
     for phase_num in range(start_phase, 9):
@@ -226,7 +219,13 @@ def main():
         logger.info(f"  ▶ Starting Phase {phase_num} …")
         logger.info(f"{'─' * 70}\n")
 
-        result = phases[phase_num]() if phase_num != 8 else phase_8(comparison)
+        if phase_num == 8:
+            result = phase_8(comparison)
+        else:
+            phases = {1: phase_1, 2: phase_2, 3: phase_3, 4: phase_4,
+                      5: phase_5, 6: phase_6, 7: phase_7}
+            result = phases[phase_num]()
+
         if phase_num == 7:
             comparison = result
 
